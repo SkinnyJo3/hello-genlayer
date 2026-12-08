@@ -1,1 +1,44 @@
-# hello-genlayer
+# Deliverable Judge — GenLayer Intelligent Contract
+
+A small Intelligent Contract that judges whether a freelance deliverable
+materially matches the agreed brief.
+
+## Why this needs GenLayer
+
+"Did the freelancer deliver what was agreed?" is a subjective question.
+A normal smart contract cannot read a brief and a deliverable and decide.
+GenLayer validators run an LLM inside consensus and agree on the verdict.
+
+## How it works
+
+1. Deploy with the agreed brief as the constructor argument.
+2. Call `submit_deliverable(deliverable)` with the delivered work (text).
+3. Call `judge()`. The leader validator asks an LLM for one label —
+   `delivered`, `partial`, or `not_delivered` — and the other validators
+   independently re-run the same judgement and only agree on the same label.
+4. Read the result with `get_state()`.
+
+The verdict is deliberately reduced to one of three labels: validators can
+reach consensus on a small, well-defined value, not on free-text reasoning.
+Style preferences that are not in the brief are explicitly ignored, so the
+judgement stays tied to the agreement.
+
+## Example
+
+Brief: `Write a haiku about GenLayer.`
+Deliverable: a limerick about GenLayer.
+Expected verdict: `not_delivered` — a limerick is a different form than agreed.
+
+Brief: `Write a one-page summary by Friday.`
+Deliverable: a one-page summary.
+Expected verdict: `delivered`.
+
+## Limits
+
+- Brief is truncated to 2,000 characters, deliverable to 5,000 characters.
+- One judgement per contract instance; deploy a new instance per dispute.
+- This contract records a verdict only. It does not hold or move funds.
+
+## Author
+
+Supriadi (SkinnyJo3) — GenLayer Portal Season 2 Builder contribution.
