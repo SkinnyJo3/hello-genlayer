@@ -1,81 +1,41 @@
-# Deliverable Judge — GenLayer Intelligent Contract
+# hello-genlayer
 
-A small Intelligent Contract that judges whether a freelance deliverable
-materially matches the agreed brief.
+GenLayer Intelligent Contracts by SkinnyJo3 (GenLayer Portal Season 2, Builder).
 
-## Why this needs GenLayer
+## Deliverable Judge V2 — `deliverable_judge_v2.py`
 
-"Did the freelancer deliver what was agreed?" is a subjective question.
-A normal smart contract cannot read a brief and a deliverable and decide.
-GenLayer validators run an LLM inside consensus and agree on the verdict.
+Settles a freelance delivery dispute against an agreed brief. The client
+deploys with the brief and the freelancer address; only the freelancer can
+submit the deliverable; validators independently re-run an LLM assessment
+inside consensus and must agree on the verdict label (`delivered`, `partial`,
+`not_delivered`), with a 0-100 completion score compared within a tolerance
+and a one-sentence reason stored on-chain. One appeal with additional
+evidence is allowed before the verdict is final.
 
-## How it works
+- Runner: `py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0` (GenVM v0.4)
+- Deployed (Studio): https://explorer-studio.genlayer.com/address/0x6b411954E5327318C74a1d247285D523dAba7661
+- Deploy tx: `0xc37cb978b348b239bf2ed8ad7df6cce71d8b8e0344cfcad682399cb65206bc8d`
+- Verified: `genvm-lint check` ok, Studio schema dry-run ok, `get_state()` reads back live.
 
-1. Deploy with the agreed brief as the constructor argument.
-2. Call `submit_deliverable(deliverable)` with the delivered work (text).
-3. Call `judge()`. The leader validator asks an LLM for one label —
-   `delivered`, `partial`, or `not_delivered` — and the other validators
-   independently re-run the same judgement and only agree on the same label.
-4. Read the result with `get_state()`.
+## Semantic Dedup Registry V2 — `semantic_dedup_registry_v2.py`
 
-The verdict is deliberately reduced to one of three labels: validators can
-reach consensus on a small, well-defined value, not on free-text reasoning.
-Style preferences that are not in the brief are explicitly ignored, so the
-judgement stays tied to the agreement.
+Registers short claims on-chain and rejects semantic duplicates. Exact
+normalized matches are rejected deterministically; otherwise validators run
+an LLM inside consensus and must agree on the label (`novel` / `duplicate`)
+and, for duplicates, on which existing claim it duplicates. Only novel
+claims are stored, each with category and submitter, with running counters
+for checks and rejected duplicates. Comparison is capped at the most recent
+50 claims so checks stay bounded.
 
-## Example
+- Runner: `py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0` (GenVM v0.4)
+- Deployed (Studio): https://explorer-studio.genlayer.com/address/0x135C96A96679f393A25ba1f9203049B97F7B8935
+- Deploy tx: `0x88daa75a72e96a61ce6952e4de5825976cad3e8f0749d39e610f67270261feed`
+- Verified: `genvm-lint check` ok, Studio schema dry-run ok, `get_state()` reads back live.
 
-Brief: `Write a haiku about GenLayer.`
-Deliverable: a limerick about GenLayer.
-Expected verdict: `not_delivered` — a limerick is a different form than agreed.
+## V1 contracts
 
-Brief: `Write a one-page summary by Friday.`
-Deliverable: a one-page summary.
-Expected verdict: `delivered`.
-
-## Limits
-
-- Brief is truncated to 2,000 characters, deliverable to 5,000 characters.
-- One judgement per contract instance; deploy a new instance per dispute.
-- This contract records a verdict only. It does not hold or move funds.
-
-## Author
-
-Supriadi (SkinnyJo3) — GenLayer Portal Season 2 Builder contribution.
-
----
-
-# Semantic Dedup Registry — GenLayer Intelligent Contract
-
-Registers short claims on-chain and rejects semantic duplicates.
-Exact-string dedup misses paraphrases ("the bridge is live" vs
-"bridge launched today"); this contract lets GenLayer validators run an
-LLM inside consensus and agree on one of two labels: `novel` or
-`duplicate`. Only novel claims are appended to the registry.
-
-## How it works
-
-1. Deploy `semantic_dedup_registry.py` (no constructor arguments).
-2. Call `register(claim)` with a short claim (max 500 chars).
-   - Exact match against stored claims returns `duplicate` immediately,
-     without an LLM round.
-   - Otherwise validators compare the claim against every stored claim
-     and must agree on `novel` or `duplicate` via
-     `gl.vm.run_nondet_unsafe` (leader proposes, validators re-run and
-     compare the label).
-3. `get_state()` returns stored claims, count, last label, and how many
-   checks have run.
-
-## Why the label set is tiny
-
-Consensus needs validators to land on the same value. Reducing the
-judgement to two labels keeps that reachable, while the prompt tells
-validators that shared topic or shared words alone are not duplication.
-
-## Example
-
-- `register("GenLayer testnet is live")` → `novel`
-- `register("The GenLayer test network has launched")` → `duplicate`
-- `register("GenLayer uses optimistic democracy")` → `novel`
-
-The contract stores text only and moves no funds.
+`deliverable_judge.py` and `semantic_dedup_registry.py` are the original
+versions. They paired a legacy runner pin with the current API, which the
+legacy runner does not support; V2 above fixes the pin, the API surface
+(`gl.contract.Contract`, `gl.vm.run_nondet`, `DynArray` storage), and adds
+the lifecycle/scoring/appeal and category/counter/match-index substance.
